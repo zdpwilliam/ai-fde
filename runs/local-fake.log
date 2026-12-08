@@ -1,0 +1,2 @@
+[fake] 假引擎启动在 http://127.0.0.1:8100（模型名 fake-qwen-32b-awq，delta 间隔 20ms）
+[fake] 网关请这样起：VLLM_BASE_URL=http://127.0.0.1:8100 uvicorn gateway.main:app --port 8080

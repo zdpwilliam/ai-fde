@@ -1,0 +1,21 @@
+[fake] 假引擎启动在 http://127.0.0.1:8101（模型名 fake-qwen-32b-awq，delta 间隔 20ms）
+[fake] 网关请这样起：VLLM_BASE_URL=http://127.0.0.1:8101 uvicorn gateway.main:app --port 8080
+Error handling request from 127.0.0.1
+Traceback (most recent call last):
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\web_protocol.py", line 577, in _handle_request
+    resp = await request_handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\web_app.py", line 563, in _handle
+    return await handler(request)
+           ^^^^^^^^^^^^^^^^^^^^^^
+  File "E:\Workspace\ai-fde\tools\fake_upstream.py", line 142, in chat
+    await resp.write(sse({"choices": [{"index": 0, "delta": {"content": piece}}]}))
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\web_response.py", line 565, in write
+    await self._payload_writer.write(data)
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\http_writer.py", line 203, in write
+    self._write_chunked_payload(chunk)
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\http_writer.py", line 123, in _write_chunked_payload
+    self._writelines((chunk_len_pre, chunk, b"\r\n"))
+  File "E:\Workspace\ai-fde\.venv\Lib\site-packages\aiohttp\http_writer.py", line 114, in _writelines
+    raise ClientConnectionResetError("Cannot write to closing transport")
+aiohttp.client_exceptions.ClientConnectionResetError: Cannot write to closing transport

@@ -1,0 +1,10 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>gateway-audit-queue · 无界面</title></head>
+<body>
+<h1>本变更无界面</h1>
+<p>它只改服务端行为：台账写入的三级降级（主库 → Redis → 本地文件）、独立 worker 补链、待补口径合并。
+对外契约不变——没有新端点、没有新字段、没有新响应头，因此没有可展示的界面。</p>
+<p>唯一的对外语义变化是 <code>GET /v1/audit/verify</code> 的 <code>pending</code> 值域扩大为「本地 + 队列」之和，形状不变。</p>
+</body>
+</html>

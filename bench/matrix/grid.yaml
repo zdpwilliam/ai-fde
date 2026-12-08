@@ -1,0 +1,27 @@
+# T6 / 决策 C4：二维网格配置（E1-1）。
+#
+# 为什么是 12 格：4 档 max_num_seqs × 3 档 max_num_batched_tokens。
+# 少一档不会报错，只会安静地少跑一组数据；多一档则要多烧约 25 分钟机时，
+# 所以这份文件的每一次改动都该能说出为什么（台账 C4 + 变更记录）。
+#
+# 注意：这两项都是启动参数，改一格必须重启一次 vLLM（约 4 分钟加载 AWQ 权重）。
+# 批量调度与 batch 上限的关系：
+#   max_num_seqs          —— 同时在跑的序列数上限，直接决定 decode 阶段的并发
+#   max_num_batched_tokens —— 单次前向能塞多少 token，长 prompt 下先撞这个上限
+# 三者组合才决定「吞吐在哪一档开始崩」，所以两个都要扫，不能只扫一个。
+
+exp: E1-1
+profile: fixed          # 固定形状 512 in / 256 out（决策 C3）
+sla: standard           # TTFT p95 ≤ 1500ms、TPOT p95 ≤ 100ms（决策 C1）
+
+max_num_seqs: [32, 64, 128, 256]
+max_num_batched_tokens: [2048, 4096, 8192]
+
+# 每格内部的阶梯。网格是找瓶颈，不是找绝对上限，所以档位比 scripts/bench.sh 的密一档：
+# 首个违约档就是这一格的拐点，再往上跑没有信息量。
+qps: [2, 4, 8, 12, 16, 20]
+
+duration_s: 120         # 每档 2 分钟：够让 p95 稳定，又不至于把 12 格跑成 10 小时
+concurrency: 64         # 至少要比最大的 max_num_seqs 小一档，才能看到「排队」而不只是「并发满」
+n: 2000                 # 请求池大小（超过 12 万 token 的 prompt 会被 profiles 拒绝）
+seed: 20261202          # 与台账 D 段实验同种子，便于与既有数字对照

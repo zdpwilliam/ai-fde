@@ -1,0 +1,62 @@
+name: llm-lab
+
+# BF16 回退对照（决策 B3 / B5，T9）：双卡 TP=2 跑 Qwen2.5-32B 未量化版本。
+#
+# 为什么单独一个文件，而不是主 compose 里的一个 profile：
+#   1. 它要**独占两张卡**（每卡 0.90 显存），与主实验的 AWQ 单卡互斥。放在同一份文件里，
+#      `--profile cloud --profile bf16` 这种手误会让两个 32B 抢卡，症状是 OOM 而不是报错。
+#   2. 对照实验有自己的前置条件（权重是 BF16 未量化版、上下文只到 4096），
+#      把它写成独立文件，`docker compose -f deploy/compose.bf16.yml up -d` 就是完整的一步。
+#
+# 起：
+#     docker compose -f deploy/compose.bf16.yml up -d
+#     bash scripts/bf16.sh --dry-run      # 先看对照要跑多久
+# 关（对照跑完立刻关，把卡还回去）：
+#     docker compose -f deploy/compose.bf16.yml down
+#
+# 与主 compose 同项目名（llm-lab），因此落在同一个默认网络里：
+# prometheus 仍能按容器名 `vllm-bf16:8000` 抓到这台，不必改抓取配置。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  vllm-bf16:
+    image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.8.5}
+    restart: "no"                     # 对照容器：跑完就关，不留常驻自启
+    container_name: vllm-bf16
+    profiles: []                      # 直接 up 就能起，不再需要 --profile
+    logging: *default-logging
+    ports: ["8001:8000"]
+    environment:
+      VLLM_LOGGING_LEVEL: DEBUG        # B6：需要看到 kernel/精度相关信息
+      HF_HUB_OFFLINE: "1"             # E8：不出域，权重必须预先离线落地
+    volumes:
+      - ${VLLM_DOWNLOAD_DIR:-./models}:/models:ro
+    healthcheck:
+      test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+      interval: 15s
+      timeout: 5s
+      retries: 40
+      start_period: 600s               # 32B BF16 双卡加载比 AWQ 慢一截
+    command:
+      - --model=/models/Qwen2.5-32B-Instruct
+      - --served-model-name=qwen32b-bf16
+      - --dtype=bfloat16
+      - --tensor-parallel-size=2
+      # B3：BF16 单卡装不下 32B 的 KVCache，上下文上界压到 4096 ——「宁可慢不要错」
+      - --max-model-len=4096
+      - --gpu-memory-utilization=0.90
+      - --max-num-seqs=${MAX_NUM_SEQS:-32}
+      - --enable-prefix-caching
+      - --disable-log-requests
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 2
+              capabilities: [gpu]

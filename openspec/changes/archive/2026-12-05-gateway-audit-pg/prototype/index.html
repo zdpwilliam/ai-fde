@@ -1,0 +1,11 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>gateway-audit-pg — 无界面声明</title></head>
+<body>
+<h1>本 change 无界面</h1>
+<p>它只替换审计台账的存储介质：客户端可见的变化只有 <code>GET /v1/audit/verify</code>
+新增的可选参数 <code>after_id</code> 与响应字段 <code>last_id</code>。</p>
+<p>运维可见的变化在 <code>.env.example</code> 的四个 <code>PG_*</code> 键与日志里，
+没有需要原型表达的界面。</p>
+</body>
+</html>

@@ -1,0 +1,22 @@
+global:
+  scrape_interval: 5s
+  evaluation_interval: 15s
+
+scrape_configs:
+  # vLLM 自带 Prometheus 指标；C7 决议要求的三项都在这里
+  #   vllm:prefix_cache_hit_rate / vllm:kv_cache_usage_perc / vllm:num_requests_waiting
+  - job_name: vllm
+    metrics_path: /metrics
+    static_configs:
+      - targets: ["vllm-awq:8000", "vllm-7b:8000", "vllm-bf16:8000"]
+    relabel_configs:
+      - source_labels: [__address__]
+        target_label: instance
+
+  - job_name: dcgm
+    static_configs:
+      - targets: ["dcgm-exporter:9400"]
+
+  - job_name: prometheus
+    static_configs:
+      - targets: ["localhost:9090"]

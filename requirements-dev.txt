@@ -1,0 +1,4 @@
+# 开发依赖（G1 决议：统一 .venv / CPython 3.12.13）
+# 安装：uv venv .venv --python 3.12 && uv pip install --python .venv/Scripts/python.exe -r requirements-dev.txt
+pytest==9.2.0
+pytest-asyncio==1.5.0

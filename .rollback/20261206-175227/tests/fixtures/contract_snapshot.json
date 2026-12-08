@@ -1,0 +1,276 @@
+{
+  "_how": "由 python -m tests.make_contract_snapshot 生成；只锁形状，不锁值（id/created/文案都会变）",
+  "scenarios": {
+    "chat_forbidden": {
+      "body": {
+        "error": {
+          "code": "str",
+          "message": "str",
+          "param": "null",
+          "type": "str"
+        }
+      },
+      "headers": {},
+      "status": 403
+    },
+    "chat_input_blocked": {
+      "body": {
+        "error": {
+          "code": "str",
+          "message": "str",
+          "param": "str",
+          "type": "str"
+        }
+      },
+      "headers": {
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 400
+    },
+    "chat_normal": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "str",
+            "index": "int",
+            "message": {
+              "content": "str",
+              "role": "str"
+            }
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 200
+    },
+    "chat_output_blocked": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "str",
+            "index": "int",
+            "message": {
+              "content": "str",
+              "role": "str"
+            }
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 200
+    },
+    "chat_pii": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "str",
+            "index": "int",
+            "message": {
+              "content": "str",
+              "role": "str"
+            }
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 200
+    },
+    "chat_rate_limited": {
+      "body": {
+        "error": {
+          "code": "str",
+          "message": "str",
+          "param": "null",
+          "type": "str"
+        }
+      },
+      "headers": {
+        "Retry-After": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 429
+    },
+    "chat_route_bf16": {
+      "body": {
+        "choices": [
+          {
+            "finish_reason": "str",
+            "index": "int",
+            "message": {
+              "content": "str",
+              "role": "str"
+            }
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "status": 200
+    },
+    "stream_blocked": {
+      "done": true,
+      "first_frame": {
+        "choices": [
+          {
+            "delta": {
+              "content": "str"
+            },
+            "finish_reason": "null",
+            "index": "int"
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str"
+      },
+      "frame_count_positive": true,
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "last_frame": {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "str",
+            "index": "int"
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "status": 200
+    },
+    "stream_normal": {
+      "done": true,
+      "first_frame": {
+        "choices": [
+          {
+            "delta": {
+              "content": "str"
+            },
+            "finish_reason": "null",
+            "index": "int"
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str"
+      },
+      "frame_count_positive": true,
+      "headers": {
+        "X-Gateway-Audit-Id": "present",
+        "X-Gateway-Filter": "present",
+        "X-Gateway-Route": "present",
+        "X-Gateway-Route-Reason": "present",
+        "X-RateLimit-Remaining": "present",
+        "X-RateLimit-Reset": "present",
+        "X-Token-Quota-Remaining": "present"
+      },
+      "last_frame": {
+        "choices": [
+          {
+            "delta": {},
+            "finish_reason": "str",
+            "index": "int"
+          }
+        ],
+        "created": "int",
+        "id": "str",
+        "model": "str",
+        "object": "str",
+        "usage": {
+          "completion_tokens": "int",
+          "prompt_tokens": "int",
+          "total_tokens": "int"
+        }
+      },
+      "status": 200
+    }
+  }
+}

@@ -1,0 +1,21 @@
+# 运行时依赖（Python 3.12，见 .venv）
+# 安装：uv pip install --python .venv/Scripts/python.exe -r requirements.txt
+
+# 网关
+fastapi>=0.115
+uvicorn[standard]>=0.30
+
+# 压测客户端与上游调用（bench/client 与 gateway 共用）
+aiohttp>=3.10
+httpx>=0.27
+
+# T13 生产审计后端（本地演示用 InMemory，不装也能跑测试）
+psycopg[binary,pool]>=3.2
+
+# 分析与作图（T7 曲线、T10 成本图）
+matplotlib>=3.9
+redis>=5.0
+
+# T6 网格配置（bench/matrix/grid.yaml 是机时预算的载体，必须能解析）
+pyyaml>=6.0
+openpyxl>=3.1  # 差距表 xlsx 生成（tools/build_gap_table.py）

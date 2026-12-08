@@ -1,0 +1,193 @@
+name: llm-lab
+
+# 两个 GPU profile：
+#   local  = Qwen2.5-7B-AWQ，16GB 显存可跑（本机 RTX 3080 Laptop 用来验证链路与 /metrics）
+#   cloud  = Qwen2.5-32B-AWQ，需 A100 80G（决策 A3 的租卡环境，产出正式实验数据）
+# 非 GPU 服务（pg / prometheus / grafana）任何环境都起。
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+x-vllm-common: &vllm-common
+  image: ${VLLM_IMAGE:-vllm/vllm-openai:v0.8.5}
+  restart: unless-stopped
+  logging: *default-logging
+  environment:
+    VLLM_LOGGING_LEVEL: DEBUG          # B6：需要看到 AWQ kernel 选择日志
+    HF_HUB_OFFLINE: "1"               # E8：不出域，权重必须预先离线落地
+  volumes:
+    - ${VLLM_DOWNLOAD_DIR:-./models}:/models:ro
+  healthcheck:
+    test: ["CMD-SHELL", "curl -sf http://localhost:8000/health || exit 1"]
+    interval: 15s
+    timeout: 5s
+    retries: 40
+    start_period: 300s
+
+services:
+  # ---------- GPU: 本地验证（16GB） ----------
+  vllm-7b:
+    <<: *vllm-common
+    profiles: ["local"]
+    container_name: vllm-7b
+    ports: ["8000:8000"]
+    command:
+      - --model=/models/Qwen2.5-7B-Instruct-AWQ
+      - --served-model-name=qwen7b-awq
+      - --quantization=awq
+      - --dtype=float16
+      - --max-model-len=8192
+      - --gpu-memory-utilization=0.85
+      - --max-num-seqs=${MAX_NUM_SEQS:-32}
+      - --max-num-batched-tokens=${MAX_NUM_BATCHED_TOKENS:-8192}
+      - --enable-prefix-caching
+      - --disable-log-requests
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ---------- GPU: 正式实验（A100 80G） ----------
+  vllm-awq:
+    <<: *vllm-common
+    profiles: ["cloud"]
+    container_name: vllm-awq
+    ports: ["8000:8000"]
+    command:
+      - --model=/models/Qwen2.5-32B-Instruct-AWQ
+      - --served-model-name=qwen32b-awq
+      - --quantization=awq
+      - --dtype=float16
+      - --max-model-len=${MAX_MODEL_LEN:-8192}
+      - --gpu-memory-utilization=${GPU_MEM_UTIL:-0.90}
+      - --max-num-seqs=${MAX_NUM_SEQS:-64}
+      - --max-num-batched-tokens=${MAX_NUM_BATCHED_TOKENS:-16384}
+      - --enable-prefix-caching
+      - --disable-log-requests
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 1
+              capabilities: [gpu]
+
+  # ---------- GPU: BF16 回退对照（B3，双卡 TP=2） ----------
+  vllm-bf16:
+    <<: *vllm-common
+    profiles: ["bf16"]
+    container_name: vllm-bf16
+    ports: ["8001:8000"]
+    command:
+      - --model=/models/Qwen2.5-32B-Instruct
+      - --served-model-name=qwen32b-bf16
+      - --dtype=bfloat16
+      - --tensor-parallel-size=2
+      - --max-model-len=4096
+      - --gpu-memory-utilization=0.90
+      - --max-num-seqs=${MAX_NUM_SEQS:-32}
+      - --enable-prefix-caching
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: 2
+              capabilities: [gpu]
+
+  # ---------- 监控 ----------
+  dcgm-exporter:
+    image: nvcr.io/nvidia/k8s/dcgm-exporter:3.3.8-3.6.0-ubuntu22.04
+    profiles: ["local", "cloud", "bf16"]
+    restart: unless-stopped
+    logging: *default-logging
+    cap_add: [SYS_ADMIN]
+    ports: ["9400:9400"]
+    deploy:
+      resources:
+        reservations:
+          devices:
+            - driver: nvidia
+              count: all
+              capabilities: [gpu]
+
+  prometheus:
+    image: prom/prometheus:v2.55.1
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["9090:9090"]
+    volumes:
+      - ./prometheus/prometheus.yml:/etc/prometheus/prometheus.yml:ro
+      - prom-data:/prometheus
+    command:
+      - --config.file=/etc/prometheus/prometheus.yml
+      - --storage.tsdb.retention.time=15d
+
+  grafana:
+    image: grafana/grafana:11.3.1
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["3000:3000"]
+    environment:
+      GF_SECURITY_ADMIN_PASSWORD: ${GRAFANA_PASSWORD:-labadmin}
+      GF_USERS_ALLOW_SIGN_UP: "false"
+      GF_AUTH_ANONYMOUS_ENABLED: "false"
+    volumes:
+      - ./grafana/provisioning:/etc/grafana/provisioning:ro
+      - grafana-data:/var/lib/grafana
+    depends_on: [prometheus]
+
+  # ---------- 审计存储（E4：哈希链 + 只追加） ----------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${PG_PASSWORD:-labpass}
+      POSTGRES_DB: lab
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./pg/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # 审计投递队列（D101/D119）。
+  # 刻意与 postgres 不同机部署才谈得上「故障域隔离」——同机时一次主机故障会
+  # 同时带走台账与队列，等于没做外部化；生产上请把这里指向独立实例。
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["6379:6379"]
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  prom-data:
+  grafana-data:
+  redis-data:
+  pg-data:

@@ -1,0 +1,77 @@
+# 存储层独立编排（多机部署的「存储机」侧）。
+#
+# 为什么单独一个文件：多机部署要谈得上「故障域隔离」，PG 与 Redis 就不能和网关
+# 挤在同一台机器上——同机时一次主机故障会同时带走台账与队列，等于没做外部化。
+# 把这两个服务拆成独立编排，就能把它们放到与网关不同的物理机上。
+#
+# 用法（在「存储机」上执行）：
+#   export REDIS_PASSWORD='<强口令>'      # 不设直接拒绝启动：弱口令/无口令的
+#                                          # 共享账本等于把限流阈值暴露给内网
+#   docker compose -f deploy/docker-compose.storage.yml up -d
+#
+# 起来之后，在「网关机」上把地址填进去（两个副本必须完全一致）：
+#   export PG_DSN='postgresql://lab:<口令>@<存储机内网IP>:5432/lab'
+#   export REDIS_URL='redis://:<REDIS_PASSWORD>@<存储机内网IP>:6379/0'
+#
+# 注意（与 docs/06-deployment.md 的硬要求对应）：
+#   1. REDIS_URL 必须所有网关副本指向同一个 Redis，否则限流退回进程内口径，
+#      实际阈值被放大 N 倍——限流看着在生效，其实拦不住。
+#   2. PG_DSN 同理，否则各副本各写各的台账，验链会看到分叉的链。
+#   3. 网关机的 AUDIT_SPOOL_LOCK_DIR 必须落在本机本地盘（不是这个共享存储），
+#      补录排他锁依赖本地文件系统的 O_EXCL 原子性。
+
+name: llm-lab-storage
+
+x-logging: &default-logging
+  driver: json-file
+  options:
+    max-size: "50m"
+    max-file: "3"
+
+services:
+  # ---------- 审计台账（哈希链 + 只追加） ----------
+  postgres:
+    image: postgres:16-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["5432:5432"]
+    environment:
+      POSTGRES_USER: lab
+      POSTGRES_PASSWORD: ${PG_PASSWORD:?set PG_PASSWORD before deploying the storage tier}
+      POSTGRES_DB: lab
+    volumes:
+      - pg-data:/var/lib/postgresql/data
+      - ./pg/init:/docker-entrypoint-initdb.d:ro
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U lab -d lab"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+  # ---------- 审计投递队列 + 共享限流账本 ----------
+  redis:
+    image: redis:7-alpine
+    restart: unless-stopped
+    logging: *default-logging
+    ports: ["6379:6379"]
+    command:
+      - redis-server
+      - --appendonly
+      - "yes"
+      - --appendfsync
+      - everysec
+      - --maxmemory-policy
+      - noeviction
+      - --requirepass
+      - ${REDIS_PASSWORD:?set REDIS_PASSWORD before deploying the storage tier}
+    volumes:
+      - redis-data:/data
+    healthcheck:
+      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      interval: 5s
+      timeout: 3s
+      retries: 20
+
+volumes:
+  redis-data:
+  pg-data:

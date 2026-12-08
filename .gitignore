@@ -1,0 +1,29 @@
+# 本地环境与产物
+.env
+.venv/
+.pylibs/
+.tmp/
+
+# 审计待补台账与补录锁（E21：锁目录默认落在本机临时目录，
+# 临时目录不可写时退回仓根，仍是本地盘）
+.spool/
+.spool-*/
+ai-fde-audit-spool-locks/
+*.replay.lock
+# 单测专用的待补台账与锁目录（tests/conftest.py 指过去，避免污染仓根 .spool）
+.pytest-spool/
+.pytest-spool-locks/
+
+# Python
+__pycache__/
+*.pyc
+*.pyo
+.pytest_cache/
+
+# 压测原始产物（可复现，不入库；汇总 CSV 入库）
+bench/results/*.jsonl
+bench/results/raw/
+bench/results/*.log
+
+# uv 的下载缓存（本机没有 pip，装依赖时落到仓根）
+.uv-cache/

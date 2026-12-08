@@ -1,0 +1,10 @@
+<!doctype html>
+<html lang="zh-CN">
+<head><meta charset="utf-8"><title>gateway-audit-spool — 无界面说明</title></head>
+<body>
+  <h1>本次变更没有界面</h1>
+  <p>本 change 只改服务端行为：审计写入的两级回退、待补记录的补录、以及验链响应新增的 <code>pending</code> 字段。</p>
+  <p>项目仓库内没有前端工程，也没有需要预览的页面或组件。</p>
+  <p>可观察的结果在 HTTP 侧：请求不再因审计库故障整体失败；<code>GET /v1/audit/verify</code> 的 <code>pending</code> 说明还有多少条账没进库。</p>
+</body>
+</html>
